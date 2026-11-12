@@ -10,7 +10,7 @@ func Railway() railway.Project {
 		"start":        "./once",
 		"healthcheck":  "/",
 		"replicas":     map[string]any{"us-east4-eqdc4a": 1},
-		"deploy":       map[string]any{"sleepApplication": true, "restartPolicyType": "ON_FAILURE", "restartPolicyMaxRetries": 2, "drainingSeconds": 10},
+		"deploy":       map[string]any{"sleepApplication": true, "restartPolicyMaxRetries": 2, "drainingSeconds": 10},
 		"volumeMounts": map[string]any{"/data": data},
 		"env":          map[string]any{"DATA_DIR": "/data"},
 	})
