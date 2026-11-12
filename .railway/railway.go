@@ -4,7 +4,8 @@ import railway "github.com/railwayapp/railway-go-sdk"
 
 func Railway() railway.Project {
 	data := railway.Volume("once-data", map[string]any{"region": "us-east4-eqdc4a", "sizeMB": 500})
-	web := railway.ServiceNamed("web", railway.ServiceConfig{
+	once := railway.ServiceNamed("once", railway.ServiceConfig{
+		"source":       railway.Github("ddev-initialize/once", map[string]any{"branch": "main"}),
 		"build":        map[string]any{"builder": "RAILPACK", "buildCommand": "go build -o once ."},
 		"start":        "./once",
 		"healthcheck":  "/",
@@ -13,5 +14,5 @@ func Railway() railway.Project {
 		"volumeMounts": map[string]any{"/data": data},
 		"env":          map[string]any{"DATA_DIR": "/data"},
 	})
-	return railway.ProjectNamed("once", []any{web, data})
+	return railway.ProjectNamed("just-analysis", []any{once, data})
 }
