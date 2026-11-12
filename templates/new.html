@@ -1,0 +1,22 @@
+{{define "main"}}
+{{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+<form method="post" id="create" class="flow">
+  <div class="pairs">
+    {{range .Rows}}
+    <div class="pair">
+      <input placeholder="key" aria-label="Key" autocomplete="off" spellcheck="false">
+      <textarea placeholder="value" aria-label="Value" rows="1" autocomplete="off" spellcheck="false"></textarea>
+    </div>
+    {{end}}
+  </div>
+  <input type="hidden" name="data">
+  <input type="hidden" name="auth">
+  <div class="actions">
+    <select name="expires" aria-label="Expires in">
+      {{range .Expiries}}<option value="{{.Value}}"{{if eq .Value "1d"}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+    <button>create</button>
+  </div>
+</form>
+<noscript><p class="error">needs javascript</p></noscript>
+{{end}}

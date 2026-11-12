@@ -1,0 +1,198 @@
+/* ---------- tokens: White City plaster, Jerusalem stone, one flag blue ---------- */
+:root {
+  color-scheme: light dark;
+
+  --paper: light-dark(hsl(42 30% 96%), hsl(220 18% 9%));
+  --ink: light-dark(hsl(220 25% 13%), hsl(42 25% 90%));
+  --ink-soft: light-dark(hsl(35 8% 48%), hsl(40 8% 55%));
+  --line: light-dark(hsl(38 20% 80%), hsl(220 10% 22%));
+  --blue: light-dark(hsl(223 100% 36%), hsl(220 90% 68%));
+  --on-blue: light-dark(hsl(42 30% 96%), hsl(220 18% 9%));
+  --green: light-dark(hsl(145 70% 32%), hsl(145 60% 55%));
+
+  --ff-sans: Futura, "Avenir Next", "Century Gothic", system-ui, sans-serif;
+  --ff-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --space: clamp(2rem, 1.5rem + 3vw, 4rem);
+}
+
+/* ---------- reset ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+input, textarea, select, button { font: inherit; color: inherit; }
+
+body {
+  min-height: 100svh;
+  font-family: var(--ff-sans);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* ---------- layout ---------- */
+.wrapper {
+  width: min(100% - 3rem, 34rem);
+  margin-inline: auto;
+  padding-block: calc(var(--space) * 2);
+}
+
+.flow > * + * { margin-block-start: var(--flow-space, var(--space)); }
+
+/* ---------- mark ---------- */
+.seal {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  aspect-ratio: 1;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--on-blue);
+  background: var(--blue);
+  text-decoration: none;
+}
+
+/* ---------- fields: a single hairline, nothing else ---------- */
+input, textarea, select {
+  width: 100%;
+  padding: 0.5em 0;
+  font-family: var(--ff-mono);
+  font-size: 0.875rem;
+  background: transparent;
+  border: 0;
+  border-block-end: 1px solid var(--line);
+  border-radius: 0;
+  transition: border-color 200ms;
+}
+
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+::placeholder { color: var(--ink-soft); font-family: var(--ff-sans); }
+
+textarea {
+  resize: none;
+  field-sizing: content;
+}
+
+select { width: auto; font-family: var(--ff-sans); cursor: pointer; }
+
+button {
+  padding: 0.6em 2em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--on-blue);
+  background: var(--blue);
+  border: 0;
+  cursor: pointer;
+  transition: background 200ms;
+}
+
+button:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--ink);
+}
+
+/* ---------- icon buttons ---------- */
+.icon {
+  padding: 0.4rem;
+  line-height: 0;
+  color: var(--ink-soft);
+  background: transparent;
+  transition: color 200ms;
+}
+
+.icon:is(:hover, :focus-visible) {
+  color: var(--ink);
+  background: transparent;
+}
+
+/* confirmed: copy icon swaps to a green check */
+.icon.done { color: var(--green); }
+.icon.done svg { stroke-width: 2.5; }
+.icon .check, .icon.done .idle { display: none; }
+.icon.done .check { display: block; }
+
+.icon svg {
+  inline-size: 1.1rem;
+  aspect-ratio: 1;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: square;
+}
+
+/* ---------- key / value rows ---------- */
+.pairs {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 1.5rem;
+  align-items: end;
+}
+
+/* A row is empty while both fields show their placeholder.
+   Show the first empty row; hide every empty row after it. */
+.pair:has(:placeholder-shown + :placeholder-shown)
+  ~ .pair:has(:placeholder-shown + :placeholder-shown) {
+  display: none;
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* ---------- results ---------- */
+.link { user-select: all; }
+
+.copyable {
+  display: flex;
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.secret > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 1rem;
+  align-items: center;
+  padding-block: 1.25rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.secret :is(dt, dd) { grid-column: 1; }
+.secret .icon { grid-column: 2; grid-row: 1 / span 2; }
+
+.download { display: block; margin-inline-start: auto; }
+
+.secret dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.secret dd {
+  font-family: var(--ff-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all; /* one click selects the whole value */
+}
+
+.gone { color: var(--ink-soft); }
+
+.error { color: var(--blue); font-weight: 600; }
+
+@media (width < 30rem) {
+  .pair { grid-template-columns: 1fr; gap: 0; }
+}

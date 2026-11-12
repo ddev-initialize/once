@@ -1,0 +1,20 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>once</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/once.js"></script>
+</head>
+<body>
+  <main class="wrapper flow">
+    <a class="seal" href="/" aria-label="once">1</a>
+    {{template "main" .}}
+  </main>
+</body>
+</html>{{end}}
+
+{{define "copy-icon"}}<svg class="idle" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12"/><path d="M5 15H3V3h12v2"/></svg><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>{{end}}
+{{define "download-icon"}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 21h16"/></svg>{{end}}
