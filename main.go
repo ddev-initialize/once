@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 )
 
@@ -45,7 +46,7 @@ func main() {
 		log.Fatal(err)
 	}
 	go func() {
-		for range time.Tick(time.Minute) {
+		for range time.Tick(5 * time.Minute) {
 			if err := store.DeleteExpired(); err != nil {
 				log.Print(err)
 			}
@@ -56,12 +57,15 @@ func main() {
 		Handler:           routes(store),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 	log.Fatal(server.ListenAndServe())
 }
 
 func routes(store *Store) http.Handler {
 	mux := http.NewServeMux()
+	limiter := &createLimiter{tokens: createBurst, refilled: time.Now()}
 	for _, asset := range []string{"style.css", "once.js"} {
 		mux.HandleFunc("GET /"+asset, func(w http.ResponseWriter, r *http.Request) {
 			http.ServeFileFS(w, r, files, "templates/"+asset)
@@ -73,6 +77,11 @@ func routes(store *Store) http.Handler {
 	})
 
 	mux.HandleFunc("POST /{$}", func(w http.ResponseWriter, r *http.Request) {
+		if !limiter.allow(time.Now()) {
+			w.Header().Set("Retry-After", "6")
+			render(w, http.StatusTooManyRequests, "new", newForm("too many creates; try again shortly"))
+			return
+		}
 		r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
 		if err := r.ParseForm(); err != nil {
 			render(w, http.StatusRequestEntityTooLarge, "new", newForm("too large"))
@@ -122,6 +131,32 @@ func routes(store *Store) http.Handler {
 	return http.NewCrossOriginProtection().Handler(secureHeaders(mux))
 }
 
+const (
+	createBurst    = 10
+	createInterval = 6 * time.Second
+)
+
+// A global bucket avoids relying on spoofable forwarded client IP headers.
+type createLimiter struct {
+	mu       sync.Mutex
+	tokens   int
+	refilled time.Time
+}
+
+func (l *createLimiter) allow(now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if refill := int(now.Sub(l.refilled) / createInterval); refill > 0 {
+		l.tokens = min(createBurst, l.tokens+refill)
+		l.refilled = l.refilled.Add(time.Duration(refill) * createInterval)
+	}
+	if l.tokens == 0 {
+		return false
+	}
+	l.tokens--
+	return true
+}
+
 func secureHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -129,6 +164,9 @@ func secureHeaders(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Cache-Control", "no-store")
+		h.Set("Strict-Transport-Security", "max-age=31536000")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		next.ServeHTTP(w, r)
 	})
 }

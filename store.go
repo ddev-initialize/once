@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/binary"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,7 +53,7 @@ func (s *Store) Create(data, auth []byte, ttl time.Duration) (string, error) {
 }
 
 func (s *Store) Exists(id string) bool {
-	_, err := s.read(id)
+	err := s.checkExpiry(id)
 	return err == nil
 }
 
@@ -79,9 +80,44 @@ func (s *Store) DeleteExpired() error {
 		return err
 	}
 	for _, entry := range entries {
-		if _, err := s.read(entry.Name()); errors.Is(err, errGone) {
-			os.Remove(filepath.Join(s.dir, entry.Name()))
+		// Temporary files belong to Create until it has renamed them.
+		if entry.IsDir() || !validID.MatchString(entry.Name()) {
+			continue
 		}
+		if err := s.checkExpiry(entry.Name()); errors.Is(err, errGone) {
+			if err := os.Remove(filepath.Join(s.dir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		} else if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkExpiry reads only the fixed-size header, never the ciphertext.
+func (s *Store) checkExpiry(id string) error {
+	if !validID.MatchString(id) {
+		return errGone
+	}
+	f, err := os.Open(filepath.Join(s.dir, id))
+	if errors.Is(err, os.ErrNotExist) {
+		return errGone
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	var buf [header]byte
+	_, err = io.ReadFull(f, buf[:])
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return errGone
+	}
+	if err != nil {
+		return err
+	}
+	if time.Now().Unix() >= int64(binary.BigEndian.Uint64(buf[:])) {
+		return errGone
 	}
 	return nil
 }

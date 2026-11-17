@@ -70,11 +70,11 @@ document.addEventListener("click", async (event) => {
     await navigator.clipboard.writeText(button.dataset.copy);
   } else {
     const rows = [...document.querySelectorAll(".secret > div")];
-    const dict = Object.fromEntries(rows.map((row) => [
+    const pairs = rows.map((row) => [
       row.querySelector("dt")?.textContent ?? "",
       row.querySelector("dd").textContent,
-    ]));
-    const blob = new Blob([JSON.stringify(dict, null, 2)], { type: "application/json" });
+    ]);
+    const blob = new Blob([JSON.stringify(pairs, null, 2)], { type: "application/json" });
     const link = Object.assign(document.createElement("a"), {
       href: URL.createObjectURL(blob),
       download: "secret.json",

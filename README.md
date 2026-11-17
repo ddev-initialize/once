@@ -22,7 +22,15 @@ never sees plaintext or the key.
    returns the ciphertext; the browser decrypts it. A wrong key leaves the secret
    intact. `os.Remove` succeeds once, so only one reader ever gets it.
 4. GET only shows the reveal button, so link previews can't burn secrets.
-   Expired files are swept every minute.
+   Expired files are swept every five minutes.
+
+`POST /` is globally limited to a burst of 10 requests, refilling one slot
+every 6 seconds. Excess requests return 429 with `Retry-After: 6`, before the
+body is parsed. The limit is in memory and resets on restart. It slows abuse;
+sustained traffic can still fill the volume. Reveals and page views are unaffected.
+
+JSON downloads contain an ordered array of `[key, value]` pairs, preserving
+duplicate and blank keys.
 
 Strict CSP (same-origin script and CSS only), `no-referrer`, `no-store`,
 cross-origin POSTs blocked.

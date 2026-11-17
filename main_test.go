@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -179,8 +180,11 @@ func TestSecurityHeaders(t *testing.T) {
 	_, h := setup(t)
 	w := do(h, "GET", "/", nil)
 	for header, want := range map[string]string{
-		"Referrer-Policy": "no-referrer",
-		"Cache-Control":   "no-store",
+		"Referrer-Policy":            "no-referrer",
+		"Cache-Control":              "no-store",
+		"Strict-Transport-Security":  "max-age=31536000",
+		"Permissions-Policy":         "camera=(), microphone=(), geolocation=()",
+		"Cross-Origin-Opener-Policy": "same-origin",
 	} {
 		if got := w.Header().Get(header); got != want {
 			t.Errorf("%s: got %q, want %q", header, got, want)
@@ -188,5 +192,108 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "default-src 'none'") {
 		t.Error("missing strict CSP")
+	}
+}
+
+func TestSweepPreservesTemporaryFiles(t *testing.T) {
+	store, _ := setup(t)
+	tmp, err := os.CreateTemp(store.dir, ".tmp-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tmp.Close()
+	if err := store.DeleteExpired(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(tmp.Name()); err != nil {
+		t.Fatalf("active temporary file removed: %v", err)
+	}
+}
+
+func TestSweepPreservesLiveSecretsAndRemovesMalformedFiles(t *testing.T) {
+	store, _ := setup(t)
+	data, auth := random(64), random(32)
+	id, err := store.Create(data, auth, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	malformed := filepath.Join(store.dir, rand.Text())
+	if err := os.WriteFile(malformed, []byte{1, 2, 3}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DeleteExpired(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(malformed); !os.IsNotExist(err) {
+		t.Fatalf("malformed file was not removed: %v", err)
+	}
+	got, err := store.Take(id, auth)
+	if err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("live secret changed by sweep: %v", err)
+	}
+}
+
+func TestCreateRateLimit(t *testing.T) {
+	_, h := setup(t)
+	auth := random(32)
+	id := create(t, h, random(64), auth)
+	for range createBurst - 1 {
+		create(t, h, random(64), random(32))
+	}
+	form := url.Values{"data": {enc(random(64))}, "auth": {enc(random(32))}, "expires": {"1h"}}
+	w := do(h, "POST", "/", form)
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "6" {
+		t.Fatalf("rate limit: got %d, retry %q", w.Code, w.Header().Get("Retry-After"))
+	}
+	if w := do(h, "GET", "/", nil); w.Code != http.StatusOK {
+		t.Fatalf("GET limited: %d", w.Code)
+	}
+	if w := do(h, "POST", "/s/"+id, url.Values{"auth": {enc(auth)}}); w.Code != http.StatusOK {
+		t.Fatalf("reveal limited: %d", w.Code)
+	}
+}
+
+func TestCreateLimiterRefill(t *testing.T) {
+	now := time.Now()
+	l := &createLimiter{refilled: now}
+	if l.allow(now.Add(createInterval - time.Nanosecond)) {
+		t.Fatal("refilled too early")
+	}
+	if !l.allow(now.Add(createInterval)) {
+		t.Fatal("did not refill")
+	}
+	if l.allow(now.Add(createInterval)) {
+		t.Fatal("reused token")
+	}
+	for range createBurst {
+		if !l.allow(now.Add(time.Hour)) {
+			t.Fatal("burst did not refill")
+		}
+	}
+	if l.allow(now.Add(time.Hour)) {
+		t.Fatal("refill exceeded burst")
+	}
+}
+
+func TestConcurrentCreateLimiter(t *testing.T) {
+	now := time.Now()
+	l := &createLimiter{tokens: 1, refilled: now}
+	allowed := make(chan bool, createBurst)
+	var wg sync.WaitGroup
+	for range createBurst {
+		wg.Go(func() {
+			allowed <- l.allow(now)
+		})
+	}
+	wg.Wait()
+	close(allowed)
+	count := 0
+	for ok := range allowed {
+		if ok {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("allowed %d requests with one token", count)
 	}
 }
