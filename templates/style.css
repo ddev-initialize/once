@@ -126,6 +126,51 @@ button:is(:hover, :focus-visible) {
 }
 
 /* ---------- key / value rows ---------- */
+.editor-switch:not([hidden]) {
+  display: flex;
+  width: fit-content;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+}
+
+.editor-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-inline-size: 3.5rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.1875rem;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  letter-spacing: normal;
+}
+
+.editor-switch svg {
+  inline-size: 0.9375rem;
+  block-size: 0.9375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.editor-switch button:hover { color: var(--ink); }
+.editor-switch button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--blue) 10%, var(--paper));
+  color: var(--blue);
+}
+
+.editor-switch button:focus-visible { outline: 2px solid var(--blue); }
+.editor-switch:not([hidden]) ~ form { margin-block-start: 1rem; }
+
+#raw-editor { --flow-space: 0.75rem; }
+#raw-editor textarea { field-sizing: fixed; resize: vertical; }
+
 .pairs {
   display: grid;
   gap: 0.5rem;

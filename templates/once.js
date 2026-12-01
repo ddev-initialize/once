@@ -8,13 +8,105 @@ const aes = (key, use) => crypto.subtle.importKey("raw", key, "AES-GCM", false, 
 const auth = async (key) => b64(new Uint8Array(await crypto.subtle.digest("SHA-256", key)));
 const linkKey = () => unb64(location.hash.slice(1));
 
-// new: encrypt the rows, post only ciphertext; the key rides along in the action's #fragment
-const create = document.querySelector("#create");
-create?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const pairs = [...create.querySelectorAll(".pair")]
+function readPairs(form) {
+  return [...form.querySelectorAll(".pair")]
     .map((row) => [row.querySelector("input").value.trim(), row.querySelector("textarea").value])
     .filter(([key, value]) => key || value.trim());
+}
+
+function formatEnv(pairs) {
+  return pairs.map(([key, value]) => {
+    const name = /^[\w.-]+$/.test(key) ? key : JSON.stringify(key);
+    const needsQuotes = value !== value.trim() || /^['"`]/.test(value)
+      || /(^|\s)#|[\r\n]/.test(value);
+    return name + "=" + (needsQuotes ? JSON.stringify(value) : value);
+  }).join("\n");
+}
+
+function parseEnv(text) {
+  const pairs = [];
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
+    if (!line.trim() || line.trimStart().startsWith("#")) continue;
+    const assignment = /^\s*(?:export\s+)?([\w.-]+|"(?:[^"\\]|\\.)*")\s*=\s*(.*)$/s.exec(line);
+    if (!assignment) throw new Error(`Expected KEY=value on line ${index + 1}.`);
+
+    const [, name, raw] = assignment;
+    const key = name.startsWith('"') ? JSON.parse(name) : name;
+    const doubleQuoted = /^("(?:[^"\\]|\\.)*")\s*(?:#.*)?$/s.exec(raw);
+    const quoted = /^(['`])(.*?)\1\s*(?:#.*)?$/s.exec(raw);
+    if (/^['"`]/.test(raw) && !doubleQuoted && !quoted) {
+      throw new Error(`Invalid quoted value on line ${index + 1}.`);
+    }
+    const value = doubleQuoted ? decodeEnvValue(doubleQuoted[1])
+      : quoted ? quoted[2] : raw.replace(/(^|\s+)#.*$/s, "").trimEnd();
+    pairs.push([key, value]);
+  }
+  return pairs;
+}
+
+function decodeEnvValue(quoted) {
+  try {
+    return JSON.parse(quoted);
+  } catch {
+    return quoted.slice(1, -1);
+  }
+}
+
+// new: encrypt the rows, post only ciphertext; the key rides along in the action's #fragment
+const create = document.querySelector("#create");
+if (create) {
+  const modeSwitch = document.querySelector(".editor-switch");
+  const [rowsButton, rawButton] = modeSwitch.querySelectorAll("button");
+  const editor = document.querySelector("#raw-editor");
+  const raw = editor.querySelector("textarea");
+  const error = editor.querySelector("[role=alert]");
+  const rows = [...create.querySelectorAll(".pair")];
+
+  const showEditor = (show) => {
+    create.hidden = show;
+    editor.hidden = !show;
+    rowsButton.setAttribute("aria-pressed", String(!show));
+    rawButton.setAttribute("aria-pressed", String(show));
+    if (show) raw.focus();
+  };
+  modeSwitch.hidden = false;
+  rowsButton.addEventListener("click", () => {
+    if (!editor.hidden) editor.requestSubmit();
+  });
+  rawButton.addEventListener("click", () => {
+    if (!editor.hidden) return;
+    raw.value = formatEnv(readPairs(create));
+    showEditor(true);
+  });
+
+  editor.addEventListener("submit", (event) => {
+    event.preventDefault();
+    let pairs;
+    try {
+      pairs = parseEnv(raw.value);
+      if (pairs.length > rows.length) throw new Error(`Use at most ${rows.length} rows.`);
+    } catch (failure) {
+      error.textContent = failure.message;
+      error.hidden = false;
+      raw.focus();
+      return;
+    }
+
+    rows.forEach((row, index) => {
+      const [key, value] = pairs[index] ?? ["", ""];
+      row.querySelector("input").value = key;
+      row.querySelector("textarea").value = value;
+    });
+    raw.value = "";
+    error.hidden = true;
+    showEditor(false);
+    rows[0].querySelector("input").focus();
+  });
+}
+
+create?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const pairs = readPairs(create);
   if (!pairs.length) return;
 
   const key = crypto.getRandomValues(new Uint8Array(32));

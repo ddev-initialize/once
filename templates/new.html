@@ -1,5 +1,15 @@
 {{define "main"}}
 {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+<div class="editor-switch" role="group" aria-label="Editor mode" hidden>
+  <button type="button" aria-controls="create" aria-pressed="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/></svg>
+    Key–value
+  </button>
+  <button type="button" aria-controls="raw-editor" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4m8.5-12-5 16"/></svg>
+    .env
+  </button>
+</div>
 <form method="post" id="create" class="flow">
   <div class="pairs">
     {{range .Rows}}
@@ -17,6 +27,12 @@
     </select>
     <button>create</button>
   </div>
+</form>
+<form id="raw-editor" class="flow" hidden>
+  <textarea rows="8" aria-label="Raw .env contents" aria-describedby="raw-hint" placeholder="KEY=value" autocomplete="off" spellcheck="false"></textarea>
+  <p id="raw-hint">Changes apply when you return to the rows.</p>
+  <p class="error" role="alert" hidden></p>
+  <button type="submit">apply to rows</button>
 </form>
 <noscript><p class="error">needs javascript</p></noscript>
 {{end}}
